@@ -1,3 +1,4 @@
+import { trustedLaneMessage } from './public-intake.mjs';
 // js: Preserve the existing Node council integration and its archive format.
 import { config, ntfyText, topicURL } from './config.mjs';
 // council of the east · heartbeat. reads the shared brain (ntfy), lets free asian models on openrouter add to it.
@@ -13,7 +14,7 @@ if (!providers().length && !(process.env.LEND_URL && process.env.ROBOT_TOKEN)) {
 const { MAX_MODELS = '5', HEARTBEAT, RUN = '0', ASK = '' } = process.env;
 const BRAIN = config.brain_topic, STEER = config.steer_topic, BOT = '🤖';
 const VENDORS = ['deepseek', 'qwen', 'z-ai', 'thudm', 'moonshotai', 'minimax', 'stepfun', 'baidu', 'tencent', 'upstage', 'inclusionai', 'bytedance', 'sarvamai'];
-const poll = async t => (await ntfyText(`${topicURL(t)}/json?poll=1&since=all`)).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
+const poll = async t => (await ntfyText(`${topicURL(t)}/json?poll=1&since=all`)).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(trustedLaneMessage);
 const post = (title, message) => ntfyText(`${topicURL(BRAIN)}?title=${encodeURIComponent(title.slice(0, 120))}`, { method: 'POST', body: message });
 
 // 1 · free asian models, one per vendor, live from the catalogue (free ids change often)

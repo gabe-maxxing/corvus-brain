@@ -23,3 +23,14 @@ jobs:
           scripts/brainbus sim 27 > "$RUNNER_TEMP/sim.csv"
           diff -u examples/sim.csv "$RUNNER_TEMP/sim.csv"
           scripts/brainbus replay examples/night/brain/*.md examples/night/brain/inbox/*.md | diff -u examples/replay.csv -
+      - name: Verify private daily triage against PostgreSQL
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          seat_dir=$(mktemp -d)
+          trap 'pg_ctl -D "$seat_dir/data" -m immediate stop >/dev/null; rm -rf "$seat_dir"' EXIT
+          initdb -D "$seat_dir/data" -U postgres -A trust --no-locale -E UTF8 >/dev/null
+          pg_ctl -D "$seat_dir/data" -o "-h '' -k $seat_dir" -l "$seat_dir/server.log" start
+          export TEST_OWNER_URL="postgresql://postgres@localhost/postgres?host=$seat_dir"
+          export TRIAGE_DATABASE_URL="postgresql://triage_test@localhost/postgres?host=$seat_dir"
+          psql -d "$TEST_OWNER_URL" -Xq -v ON_ERROR_STOP=1 -f tests/public-triage-fixture.sql
+          node tests/public-triage.mjs

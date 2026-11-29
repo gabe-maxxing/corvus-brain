@@ -1,3 +1,4 @@
+import { trustedLaneMessage } from './public-intake.mjs';
 // js: Preserve the existing Node council integration and its archive format.
 import { config, ntfyText, topicURL } from './config.mjs';
 import { think, providers } from './llm.mjs';
@@ -9,7 +10,7 @@ if (!providers().length && !(process.env.LEND_URL && process.env.ROBOT_TOKEN)) {
   process.exit(process.env.GITHUB_EVENT_NAME === 'schedule' ? 0 : 1);
 }
 const BRAIN = config.brain_topic, STEER = config.steer_topic, SPREAD = config.spread_topic, BOT = '🎼';
-const poll = async t => (await ntfyText(`${topicURL(t)}/json?poll=1&since=all`)).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
+const poll = async t => (await ntfyText(`${topicURL(t)}/json?poll=1&since=all`)).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(trustedLaneMessage);
 const [brain, steer, spread] = await Promise.all([poll(BRAIN), poll(STEER), SPREAD ? poll(SPREAD) : []]);
 const now = Date.now();
 const cutoff = now - 24 * 60 * 60 * 1000;

@@ -1,5 +1,5 @@
 // js: Preserve the existing Node council integration and its archive format.
-import { config, ntfyFetch, topicURL } from './config.mjs';
+import { config, ntfyText, topicURL } from './config.mjs';
 // spread mirror · copies every anonymous share/visit event from ntfy (kept ~12 h) into spread/events.ndjson (kept forever).
 // strict schema: anything that is not a clean event is dropped, so the public topic cannot inject junk into the map.
 import { readFile, writeFile, mkdir, appendFile } from 'node:fs/promises';
@@ -18,9 +18,7 @@ const clean = (m) => { let e; try { e = JSON.parse(m.message); } catch { return 
   if (e.t === 'v' && validID(e.p)) return { ...out, p: e.p, l: String(e.l || '').slice(0, 2) };
   if (e.t === 's' && validID(e.id) && (e.p === '' || validID(e.p))) return { ...out, id: e.id, p: e.p };
   return null; };
-const response = await ntfyFetch(`${topicURL(TOPIC)}/json?poll=1&since=all`);
-if (!response.ok) throw new Error('ntfy spread HTTP ' + response.status);
-const body = await response.text();
+const body = await ntfyText(`${topicURL(TOPIC)}/json?poll=1&since=all`);
 let added = 0;
 for (const m of body.split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message' && !seen.has(m.id)).sort((a, b) => a.time - b.time)) {
   seen.add(m.id); if (m.time < SINCE) continue; const e = clean(m); if (!e) continue;

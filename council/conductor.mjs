@@ -1,5 +1,5 @@
 // js: Preserve the existing Node council integration and its archive format.
-import { config, ntfyFetch, topicURL } from './config.mjs';
+import { config, ntfyText, topicURL } from './config.mjs';
 import { think, providers } from './llm.mjs';
 // conductor · the step operator did by hand: read the brain, write ONE short STEER, post it. every 3 h, free models only.
 // a human steer always wins: if operator steered in the last 24 h, the conductor stays silent.
@@ -9,7 +9,7 @@ if (!providers().length && !(process.env.LEND_URL && process.env.ROBOT_TOKEN)) {
   process.exit(process.env.GITHUB_EVENT_NAME === 'schedule' ? 0 : 1);
 }
 const BRAIN = config.brain_topic, STEER = config.steer_topic, SPREAD = config.spread_topic, BOT = '🎼';
-const poll = async t => (await (await ntfyFetch(`${topicURL(t)}/json?poll=1&since=all`)).text()).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
+const poll = async t => (await ntfyText(`${topicURL(t)}/json?poll=1&since=all`)).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
 const [brain, steer, spread] = await Promise.all([poll(BRAIN), poll(STEER), SPREAD ? poll(SPREAD) : []]);
 const now = Date.now();
 const cutoff = now - 24 * 60 * 60 * 1000;
@@ -31,6 +31,5 @@ const out = await think([
     { role: 'user', content: `传播(过去12小时,仅计数): 打开${opens} 分享${shares} 最远环${ring}\n\n新想法:\n${fresh.slice(-12).map(m => `[${m.title || ''}] ${m.message || ''}`.slice(0, 700)).join('\n---\n')}` } ], { max_tokens: 500 });
 if (!out) { throw new Error('every provider failed'); }
 const text = out.text, model = out.used;
-const response = await ntfyFetch(`${topicURL(STEER)}?title=${encodeURIComponent(`${BOT} conductor · ${model}`)}`, { method: 'POST', body: text.slice(0, 1200) });
-if (!response.ok) throw new Error('ntfy publish HTTP ' + response.status);
+await ntfyText(`${topicURL(STEER)}?title=${encodeURIComponent(`${BOT} conductor · ${model}`)}`, { method: 'POST', body: text.slice(0, 1200) });
 console.log('steered with', model);

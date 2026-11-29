@@ -22,8 +22,11 @@ jobs:
           node-version: 22
       - run: node engine/council/mirror.mjs
       - run: node engine/council/spread-mirror.mjs
-      - run: node engine/council/board.mjs   # tasks/STATUS.md: last CLAIM / DONE / BLOCKED per task
-      - run: |
+      - id: board
+        run: node engine/council/board.mjs   # tasks/STATUS.md: last CLAIM / DONE / BLOCKED per task
+      - name: Commit the mirror and board, including an archive-only board
+        if: ${{ !cancelled() && (steps.board.outcome == 'success' || steps.board.outcome == 'failure') }}
+        run: |
           git config user.name "$COMMIT_NAME"
           git config user.email "$COMMIT_EMAIL"
           git add brain tasks/STATUS.md

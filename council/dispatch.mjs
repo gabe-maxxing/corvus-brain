@@ -1,5 +1,5 @@
 // js: Preserve the existing Node council integration and its archive format.
-import { config, ntfyFetch, topicURL } from './config.mjs';
+import { config, ntfyText, topicURL } from './config.mjs';
 // dispatch · gives the free council its tasks. for every task whose Owner names "free council", ask think() once
 // and post the answer to the brain as `DUMP Txx free-council`. free models only, keys only from env / GitHub Secrets.
 // at most one DUMP per task per COOLDOWN_H hours. ntfy 429 → the line goes to brain/inbox/YYYY-MM-DD.md (BRAIN.md rule 7).
@@ -33,12 +33,9 @@ export function recentlyDumped(id, lines, now = Date.now(), hours = COOLDOWN_H) 
 export const oneLine = (s, n = 700) => String(s).replace(/\s+/g, ' ').trim().slice(0, n);
 
 async function poll(topic, since) {
-  try {
-    const r = await ntfyFetch(`${topicURL(topic)}/json?poll=1&since=${since}`, { signal: AbortSignal.timeout(20000) });
-    if (!r.ok) return [];
-    return (await r.text()).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
-      .filter(m => m && m.event === 'message').map(m => ({ time: m.time * 1000, text: `${m.title || ''} ${m.message || ''}` }));
-  } catch { return []; }
+  const body = await ntfyText(`${topicURL(topic)}/json?poll=1&since=${since}`);
+  return body.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
+    .filter(m => m && m.event === 'message').map(m => ({ time: m.time * 1000, text: `${m.title || ''} ${m.message || ''}` }));
 }
 
 async function inboxLines(day) {
@@ -50,14 +47,14 @@ async function inboxLines(day) {
 async function post(title, text) {
   if (process.env.DRY_RUN) { console.log(`[dry] ${title}\n${text}\n`); return 'dry'; }
   try {
-    const r = await ntfyFetch(`${topicURL(BRAIN)}`, { method: 'POST', headers: { title }, body: text.slice(0, 3000) });
-    if (r.ok) return 'ntfy';
-    console.log('ntfy HTTP', r.status);
-  } catch { console.log('ntfy unreachable'); }
-  const d = new Date(), day = d.toISOString().slice(0, 10), at = d.toISOString().slice(11, 16);
-  await mkdir('brain/inbox', { recursive: true });
-  await appendFile(`brain/inbox/${day}.md`, `${at} UTC · ${SEAT} · ${oneLine(title + ' · ' + text, 900)}\n`);
-  return 'inbox';
+    await ntfyText(topicURL(BRAIN), { method: 'POST', headers: { title }, body: text.slice(0, 3000) });
+    return 'ntfy';
+  } catch (error) {
+    const d = new Date(), day = d.toISOString().slice(0, 10), at = d.toISOString().slice(11, 16);
+    await mkdir('brain/inbox', { recursive: true });
+    await appendFile(`brain/inbox/${day}.md`, `${at} UTC · ${SEAT} · ${oneLine(title + ' · ' + text, 900)}\n`);
+    throw error;
+  }
 }
 
 export async function main() {
@@ -86,7 +83,7 @@ export async function main() {
       { role: 'system', content: 'You are the free council of the shared brain (ideas, translation, distribution, review). Answer in English, plain text, max 900 characters, concrete and short. Never write keys, passwords, tokens, client data or donation amounts. Do not invent PR numbers or facts you were not given.' },
       { role: 'user', content: `STEER:\n${oneLine(steer, 1200)}\n\nYOUR TASK ${t.id}:\n${t.body.slice(0, 2500)}\n\nRECENT DONE LINES IN THE BRAIN:\n${done.join('\n') || '(none yet)'}\n\nWrite your contribution for ${t.id}. If the task asks for REVIEW lines and there are no DONE lines, say so in one line and give one idea instead.` },
     ], { max_tokens: 600 });
-    if (!out) { console.log(t.id, 'every provider failed'); continue; }
+    if (!out) throw new Error(`${t.id}: no provider returned a completion`);
     const where = await post(`DUMP ${t.id} ${SEAT} · ${out.used}`.slice(0, 120), out.text);
     console.log(t.id, 'posted via', where, 'model', out.used);
   }

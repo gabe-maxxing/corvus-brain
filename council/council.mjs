@@ -1,7 +1,8 @@
 // js: Preserve the existing Node council integration and its archive format.
-import { config, ntfyFetch, topicURL } from './config.mjs';
+import { config, ntfyText, topicURL } from './config.mjs';
 // council of the east · heartbeat. reads the shared brain (ntfy), lets free asian models on openrouter add to it.
 // every hour one model speaks (free cap ~50 calls/day); a manual run lets up to 5 speak. it sleeps when nothing is new.
+import { requestBody } from './network.mjs';
 import { think, providers } from './llm.mjs';
 import { readFile } from 'node:fs/promises';
 
@@ -12,16 +13,14 @@ if (!providers().length && !(process.env.LEND_URL && process.env.ROBOT_TOKEN)) {
 const { MAX_MODELS = '5', HEARTBEAT, RUN = '0', ASK = '' } = process.env;
 const BRAIN = config.brain_topic, STEER = config.steer_topic, BOT = '🤖';
 const VENDORS = ['deepseek', 'qwen', 'z-ai', 'thudm', 'moonshotai', 'minimax', 'stepfun', 'baidu', 'tencent', 'upstage', 'inclusionai', 'bytedance', 'sarvamai'];
-const poll = async t => (await (await ntfyFetch(`${topicURL(t)}/json?poll=1&since=all`)).text()).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
-const post = (title, message) => ntfyFetch(`${topicURL(BRAIN)}?title=${encodeURIComponent(title.slice(0, 120))}`, { method: 'POST', body: message });
+const poll = async t => (await ntfyText(`${topicURL(t)}/json?poll=1&since=all`)).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
+const post = (title, message) => ntfyText(`${topicURL(BRAIN)}?title=${encodeURIComponent(title.slice(0, 120))}`, { method: 'POST', body: message });
 
 // 1 · free asian models, one per vendor, live from the catalogue (free ids change often)
 let catalogue = [];
 if (process.env.OPENROUTER_API_KEY) {
-  try {
-    const response = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(10000) });
-    if (response.ok) catalogue = (await response.json()).data || [];
-  } catch { console.log('model catalogue unavailable'); }
+  const result = await requestBody('https://openrouter.ai/api/v1/models', {}, 'json');
+  catalogue = result.data || [];
 }
 const free = catalogue.filter(m => m.id.endsWith(':free') && VENDORS.includes(m.id.split('/')[0]));
 const picked = [];
@@ -46,8 +45,7 @@ for (const model of models) {
     { role: 'user', content: `${ctx}\n\n${HEARTBEAT === 'true' ? '心跳:读大脑,补上别人漏掉的,推进最急的一件事。' : '操作者:' + ASK}` },
   ], { prefer: model });
   if (!out) { console.log('every provider failed, nothing posted'); continue; }
-  const response = await post(`${BOT} ${out.used}`, out.text);
-  if (!response.ok) throw new Error('ntfy publish HTTP ' + response.status);
+  await post(`${BOT} ${out.used}`, out.text);
   posted++;
   console.log('posted', out.used);
   if (!out.used.startsWith('openrouter/')) break;

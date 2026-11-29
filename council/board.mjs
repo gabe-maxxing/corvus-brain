@@ -1,5 +1,5 @@
 // js: Preserve the existing Node council integration and its archive format.
-import { config, ntfyFetch, topicURL } from './config.mjs';
+import { config, ntfyText, topicURL } from './config.mjs';
 // board · reads the brain and writes tasks/STATUS.md: per task, the last CLAIM / DONE / BLOCKED, when, and by which seat.
 // sources, merged and de-duplicated: the live ntfy brain topic, the git archive brain/YYYY-MM-DD.md, and the 429 fallback brain/inbox/*.md.
 // no keys needed. runs in the brain-mirror Action every 15 min.
@@ -150,16 +150,18 @@ export async function main({ root = '.', topic = TOPIC, fetchImpl = globalThis.f
     ...await readDayFiles(`${root}/brain`, parseArchive),
     ...await readDayFiles(`${root}/brain/inbox`, parseInbox),
   ];
+  let pollError;
   try {
-    const r = await ntfyFetch(`${topicURL(topic)}/json?poll=1&since=all`, {}, fetchImpl);
-    if (r.ok) events.push(...parseNtfy(await r.text()));
-    else console.log('ntfy HTTP', r.status, '(using git copies only)');
-  } catch { console.log('ntfy unreachable (using git copies only)'); }
+    events.push(...parseNtfy(await ntfyText(`${topicURL(topic)}/json?poll=1&since=all`, {}, fetchImpl)));
+  } catch (error) {
+    pollError = error;
+  }
   const tasks = parseTasks(await readFile(`${root}/tasks/README.md`, 'utf8').catch(() => ''));
   const md = buildBoard(tasks, events, now);
   await mkdir(`${root}/tasks`, { recursive: true });
   await writeFile(`${root}/tasks/STATUS.md`, md);
   console.log('board:', dedupe(events).length, 'events,', tasks.length, 'tasks');
+  if (pollError) throw pollError;
   return md;
 }
 

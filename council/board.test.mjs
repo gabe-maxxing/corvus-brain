@@ -86,17 +86,22 @@ test('pipes in notes do not break the table', () => {
   assert.match(md, /a \\\| b/);
 });
 
-test('main merges git copies and ntfy, survives a 429', async () => {
+test('board writes the archive fallback and reports a persistent 429', async () => {
   const root = await mkdtemp(join(tmpdir(), 'board-'));
   await mkdir(join(root, 'brain/inbox'), { recursive: true });
   await mkdir(join(root, 'tasks'));
   await writeFile(join(root, 'tasks/README.md'), '| T101 | Fixture task | Reviewer | here |\n| T102 | Rendering | Builder | there |\n');
   await writeFile(join(root, 'brain/inbox/2030-01-03.md'), '01:05 UTC · reviewer · CLAIM T101 reviewer\n');
   await writeFile(join(root, 'brain/2030-01-03.md'), '\n### 🧠 CLAIM T102 builder · 01:15 UTC\n\nrendering\n');
-  const md = await main({ root, topic: 'fixture', now: T0, fetchImpl: async () => ({ ok: false, status: 429 }) });
+  let calls = 0;
+  await assert.rejects(main({ root, topic: 'fixture', now: T0, fetchImpl: async () => {
+    calls++;
+    return new Response(null, { status: 429 });
+  } }), /HTTP 429/);
+  assert.equal(calls, 2);
+  const md = await readFile(join(root, 'tasks/STATUS.md'), 'utf8');
   assert.match(md, /\| T101 .*CLAIM \| reviewer/);
   assert.match(md, /\| T102 .*CLAIM \| builder/);
-  assert.equal(await readFile(join(root, 'tasks/STATUS.md'), 'utf8'), md);
 });
 
 test('DONE and BLOCKED posted in the same minute: DONE is the state', () => {

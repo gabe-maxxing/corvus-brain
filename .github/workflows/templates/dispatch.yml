@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node engine/council/dispatch.mjs
+      - id: dispatch
+        run: node engine/council/dispatch.mjs
         env:
           LEND_URL: ${{ secrets.LEND_URL }}
           ROBOT_TOKEN: ${{ secrets.ROBOT_TOKEN }}
@@ -32,7 +33,8 @@ jobs:
           SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
           COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
-      - name: keep 429 fallback lines (brain/inbox)
+      - name: Keep fallback reports in the inbox
+        if: ${{ !cancelled() && (steps.dispatch.outcome == 'success' || steps.dispatch.outcome == 'failure') }}
         run: |
           git config user.name "$COMMIT_NAME"
           git config user.email "$COMMIT_EMAIL"

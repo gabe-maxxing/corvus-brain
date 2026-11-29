@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+engine=$(cd "$(dirname "$0")/.." && pwd)
+exec cargo run --locked --quiet --manifest-path "$engine/bus/Cargo.toml" -- "$@"

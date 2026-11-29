@@ -1,0 +1,25 @@
+name: Engine CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo test --locked --manifest-path bus/Cargo.toml
+      - run: |
+          for f in scripts/brainbus scripts/*.sh tests/*.sh; do bash -n "$f"; shellcheck "$f"; done
+          bash tests/brain-relay.sh
+          bash tests/config.sh
+      - run: |
+          for f in council/*.mjs; do node --check "$f"; done
+          node --test council/*.test.mjs
+      - run: |
+          scripts/brainbus sim 27 > "$RUNNER_TEMP/sim.csv"
+          diff -u examples/sim.csv "$RUNNER_TEMP/sim.csv"
+          scripts/brainbus replay examples/night/brain/*.md examples/night/brain/inbox/*.md | diff -u examples/replay.csv -

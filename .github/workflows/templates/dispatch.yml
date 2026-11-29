@@ -1,0 +1,44 @@
+name: dispatch
+on:
+  schedule:
+    - cron: "41 */3 * * *"   # every 3 h: tasks owned by the free council → one DUMP each (cooldown 6 h per task)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: dispatch
+env:
+  BRAIN_BRAIN_TOPIC: ${{ secrets.BRAIN_BRAIN_TOPIC }}
+  BRAIN_STEER_TOPIC: ${{ secrets.BRAIN_STEER_TOPIC }}
+  BRAIN_SPREAD_TOPIC: ${{ secrets.BRAIN_SPREAD_TOPIC }}
+  NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node engine/council/dispatch.mjs
+        env:
+          LEND_URL: ${{ secrets.LEND_URL }}
+          ROBOT_TOKEN: ${{ secrets.ROBOT_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+      - name: keep 429 fallback lines (brain/inbox)
+        run: |
+          git config user.name "$COMMIT_NAME"
+          git config user.email "$COMMIT_EMAIL"
+          if ! test -d brain/inbox; then exit 0; fi
+          git add brain/inbox
+          git diff --cached --quiet || (git commit -m "brain inbox: free-council dump (ntfy 429)" && git pull --rebase -q && git push)
+        env:
+          COMMIT_NAME: ${{ vars.BRAIN_GIT_NAME || github.actor }}
+          COMMIT_EMAIL: ${{ vars.BRAIN_GIT_EMAIL || 'noreply' }}

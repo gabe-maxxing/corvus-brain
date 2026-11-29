@@ -1,0 +1,21 @@
+# Set deployment values here or use BRAIN_<UPPERCASE_KEY> in the environment.
+ntfy_server = "https://ntfy.sh"
+brain_topic = ""
+steer_topic = ""
+spread_topic = ""
+bus_repo = ""
+bus_pr = 0
+bus_branch = "brain/bus"
+main_branch = "main"
+seats = ["builder", "reviewer", "free-council", "operator"]
+default_seat = "builder"
+council_seat = "free-council"
+human_seat = "operator"
+quiet_start = 23
+quiet_end = 8
+utc_offset = 0
+lease_seconds = 7200
+beat_seconds = 900
+max_line_length = 280
+spread_root = "root"
+spread_since = 0

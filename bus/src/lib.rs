@@ -152,8 +152,8 @@ impl Ledger {
         // State ops are idempotent per (op, task, seat): the same CLAIM re-sent with other words is one event.
         let body = if matches!(l.op, Op::Claim | Op::Done | Op::Blocked | Op::Release) { String::new() } else { norm(&l.text) };
         let key = fnv(&format!("{:?}|{}|{}|{}", l.op, l.task, l.seat, body));
-        // A later heartbeat renews the lease even inside the normal deduplication window.
-        let window = if l.op == Op::Beat { 0 } else { DEDUP_WINDOW };
+        // Do not let deduplication consume a short lease. Long leases retain the original window.
+        let window = if l.op == Op::Beat { DEDUP_WINDOW.min(self.lease / 3) } else { DEDUP_WINDOW };
         if let Some(t) = self.seen.get(&key) { if now - t <= window { out.push(Outcome::Duplicate); return out; } }
         self.seen.insert(key, now);
         let st = self.entry(&l.task);
@@ -248,6 +248,15 @@ mod tests {
         assert_eq!(out, vec![Outcome::WillFired { task: "T109".into(), seat: "builder".into(),
             text: "example branch contains a draft".into() }]);
         assert_eq!(b.apply(&ln("CLAIM T109 reviewer"), 200).last(), Some(&Outcome::Accepted { version: 3 }));
+    }
+    #[test] fn repeated_heartbeats_keep_short_leases_alive() {
+        let mut b = Ledger::new();
+        b.lease = 90;
+        b.apply(&ln("CLAIM T101 builder sample"), 0);
+        for t in (20..=200).step_by(20) {
+            b.apply(&ln("BEAT T101 builder"), t);
+            assert_eq!(b.tasks["T101"].state, State::Claimed);
+        }
     }
     #[test] fn supervisor_escalates_after_max_restarts() {
         let mut b = Ledger::new(); b.lease = 10;

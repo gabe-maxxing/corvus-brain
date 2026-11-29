@@ -13,8 +13,10 @@ function sql(query) {
     url.password = '';
     url.searchParams.delete('password');
     return execFileSync('psql', ['-XqAt', '-d', url.href, '-v', 'ON_ERROR_STOP=1'], {
-      input: query, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...process.env, PGPASSWORD: password, PGCONNECT_TIMEOUT: '8' }
+      input: query,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, PGPASSWORD: password, PGCONNECT_TIMEOUT: '8' },
     }).trim();
   } catch {
     throw new Error('Private triage database operation failed.');
@@ -34,12 +36,17 @@ async function main() {
   for (const line of pending.split('\n').filter(Boolean)) {
     const { day, total, topics } = JSON.parse(line);
     if (!/^\d{4}-\d\d-\d\d$/.test(day)) throw new Error('Invalid report date.');
-    const counts = Object.entries(topics || {}).map(([topic,n]) => topic + ' ' + n).join(', ');
+    const counts = Object.entries(topics || {})
+      .map(([topic, n]) => topic + ' ' + n)
+      .join(', ');
     const body = `Daily public intake ${day} UTC. ${total} contributions. ${counts}\nPrivate excerpts in intake.daily_reports for ${day}.`;
     const headers = new Headers({ Title: 'Corvus daily public intake' });
     if (NTFY_TOKEN) headers.set('Authorization', 'Bearer ' + NTFY_TOKEN);
-    await requestBody(url.href.replace(/\/$/, '') + '/' + NTFY_OPERATOR_TOPIC,
-      { method: 'POST', headers, body, redirect: 'error' }, 'text');
+    await requestBody(
+      url.href.replace(/\/$/, '') + '/' + NTFY_OPERATOR_TOPIC,
+      { method: 'POST', headers, body, redirect: 'error' },
+      'text',
+    );
     sql(`UPDATE intake.daily_reports SET notified_at=now() WHERE day=DATE '${day}'`);
   }
 }

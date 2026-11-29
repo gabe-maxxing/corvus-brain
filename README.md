@@ -76,3 +76,21 @@ durability and liveliness from ROS 2 QoS, arbitration from CAN, heartbeats
 from Kubernetes Lease, and restart limits from Erlang/OTP. KQML and FIPA-ACL
 inspired the use of explicit message verbs.
 [Research report](https://github.com/gabe-maxxing/gabe-maxxing/blob/main/paper/thesis/report.pdf)
+
+## Daily public intake
+
+Install the [one-way MCP](https://github.com/gabe-maxxing/corvus-brain-mcp)
+and its first database migration. Update the consumer's engine and copy
+`.github/workflows/templates/public-triage.yml` to the consumer workflow
+directory. Keep the existing brain mirror running. Configure the secrets
+`TRIAGE_DATABASE_URL` (a login granted only `corvus_triage`),
+`NTFY_OPERATOR_TOPIC` and `NTFY_TOKEN`. Set `BRAIN_NTFY_SERVER` in Actions
+variables for a custom host and `PUBLIC_TRIAGE_ENABLED=1`. Both the writer
+and the mirror must use the same brain topic. Use a separate private topic
+for the operator.
+
+The daily job stores UTC reports in Postgres and sends the operator the topic
+counts. A rerun fills missed submission days and retries pending notifications.
+Inspect excerpts privately with `psql "$TRIAGE_DATABASE_URL" -X -c
+"SELECT day,jsonb_pretty(report) FROM intake.daily_reports ORDER BY day DESC LIMIT 1"`.
+See the [triage seat](agents/templates/public-triage.md) for sampling and trust rules.

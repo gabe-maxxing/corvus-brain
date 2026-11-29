@@ -32,6 +32,7 @@ pub fn parse_mirror(date: &str, src: &str, seats: &[String]) -> Vec<Event> {
         let Some(t) = ts(date, time.trim().trim_end_matches(" UTC")) else { continue };
         let title = title.trim_start_matches(|c: char| !c.is_ascii_alphabetic()).trim();
         let body = body.trim();
+        if title.starts_with("source=public-mcp") || body.starts_with("source=public-mcp") { continue; }
         let ctx = title.split_whitespace().nth(2).map(|s| s.to_ascii_lowercase());
         let raw = if parse(body, ctx.as_deref(), seats).is_ok() { body.to_string() } else { format!("{title} {body}") };
         if let Ok(line) = parse(&raw, ctx.as_deref(), seats) { out.push(Event { t, channel: "ntfy", line, raw }); }
@@ -45,6 +46,7 @@ pub fn parse_inbox(date: &str, src: &str, channel: &'static str, seats: &[String
     for l in src.lines() {
         let parts: Vec<&str> = l.splitn(3, " · ").collect();
         if parts.len() != 3 { continue; }
+        if parts[1].trim() == "public-mcp" || parts[2].trim().starts_with("source=public-mcp") { continue; }
         let stamp = parts[0].trim_end_matches(" UTC");
         let (d, hm) = match stamp.split_once(' ') { Some((d, hm)) => (d, hm), None => (date, stamp) };
         let Some(t) = ts(d, hm) else { continue };

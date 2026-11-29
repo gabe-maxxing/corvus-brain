@@ -1,0 +1,28 @@
+name: Daily public intake
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-intake-triage
+  cancel-in-progress: false
+jobs:
+  triage:
+    if: vars.PUBLIC_TRIAGE_ENABLED == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node engine/council/public-triage.mjs
+        env:
+          TRIAGE_DATABASE_URL: ${{ secrets.TRIAGE_DATABASE_URL }}
+          NTFY_OPERATOR_TOPIC: ${{ secrets.NTFY_OPERATOR_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          BRAIN_NTFY_SERVER: ${{ vars.BRAIN_NTFY_SERVER }}

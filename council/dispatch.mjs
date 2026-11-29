@@ -1,3 +1,4 @@
+import { trustedLaneMessage } from './public-intake.mjs';
 // js: Preserve the existing Node council integration and its archive format.
 import { config, ntfyText, topicURL } from './config.mjs';
 // dispatch · gives the free council its tasks. for every task whose Owner names "free council", ask think() once
@@ -35,12 +36,12 @@ export const oneLine = (s, n = 700) => String(s).replace(/\s+/g, ' ').trim().sli
 async function poll(topic, since) {
   const body = await ntfyText(`${topicURL(topic)}/json?poll=1&since=${since}`);
   return body.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
-    .filter(m => m && m.event === 'message').map(m => ({ time: m.time * 1000, text: `${m.title || ''} ${m.message || ''}` }));
+    .filter(trustedLaneMessage).map(m => ({ time: m.time * 1000, text: `${m.title || ''} ${m.message || ''}` }));
 }
 
 async function inboxLines(day) {
   const text = await readFile(`brain/inbox/${day}.md`, 'utf8').catch(() => '');
-  return text.split('\n').map(l => l.match(/^(\d{2}):(\d{2}) UTC · (.*)$/)).filter(Boolean)
+  return text.split('\n').map(l => l.match(/^(\d{2}):(\d{2}) UTC · (.*)$/)).filter(m => m && !m[3].startsWith('public-mcp ·') && !m[3].includes('source=public-mcp'))
     .map(m => ({ time: Date.parse(`${day}T${m[1]}:${m[2]}:00Z`), text: m[3] }));
 }
 

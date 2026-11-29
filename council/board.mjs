@@ -1,3 +1,4 @@
+import { trustedLaneMessage, fromPublicIntake } from './public-intake.mjs';
 // js: Preserve the existing Node council integration and its archive format.
 import { config, ntfyText, topicURL } from './config.mjs';
 // board · reads the brain and writes tasks/STATUS.md: per task, the last CLAIM / DONE / BLOCKED, when, and by which seat.
@@ -21,6 +22,7 @@ export const SEATS = new Set(config.seats);
 // one event from a title + body pair (ntfy message, or archive heading + text).
 // seat: explicit argument (inbox) > "VERB Txx <seat>" in the title > "CLAIM Txx <seat>" / "VERB Txx <known seat>" in the text.
 export function parseEvent({ title = '', message = '', time, seat, source }) {
+  if (seat?.trim() === 'public-mcp' || fromPublicIntake({ title, message })) return null;
   const clean = s => String(s).replace(/\s+/g, ' ').trim();
   const t = String(title).match(LINE);
   let verb, task, who = seat, note;
@@ -71,7 +73,7 @@ export function parseInbox(day, text) {
 export function parseNtfy(body) {
   return String(body).split('\n').filter(Boolean)
     .map(l => { try { return JSON.parse(l); } catch { return null; } })
-    .filter(m => m && m.event === 'message')
+    .filter(trustedLaneMessage)
     .map(m => parseEvent({ title: m.title || '', message: m.message || '', time: m.time * 1000, source: 'ntfy' }))
     .filter(Boolean);
 }

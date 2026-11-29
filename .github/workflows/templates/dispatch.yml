@@ -40,7 +40,7 @@ jobs:
           git config user.email "$COMMIT_EMAIL"
           if ! test -d brain/inbox; then exit 0; fi
           git add brain/inbox
-          git diff --cached --quiet || (git commit -m "brain inbox: free-council dump (ntfy 429)" && git pull --rebase -q && git push)
+          git diff --cached --quiet || (git commit -m "brain inbox: record the council fallback" && git pull --rebase -q && git push)
         env:
           COMMIT_NAME: ${{ vars.BRAIN_GIT_NAME || github.actor }}
           COMMIT_EMAIL: ${{ vars.BRAIN_GIT_EMAIL || 'noreply' }}

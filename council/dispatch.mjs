@@ -2,7 +2,7 @@
 import { config, ntfyText, topicURL } from './config.mjs';
 // dispatch · gives the free council its tasks. for every task whose Owner names "free council", ask think() once
 // and post the answer to the brain as `DUMP Txx free-council`. free models only, keys only from env / GitHub Secrets.
-// at most one DUMP per task per COOLDOWN_H hours. ntfy 429 → the line goes to brain/inbox/YYYY-MM-DD.md (BRAIN.md rule 7).
+// at most one DUMP per task per COOLDOWN_H hours. failed publish → the line goes to brain/inbox/YYYY-MM-DD.md (BRAIN.md rule 7).
 // DRY_RUN=1 prints instead of posting.
 import { readFile, readdir, appendFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';

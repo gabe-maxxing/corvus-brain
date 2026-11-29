@@ -3,10 +3,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 export async function requestBody(url, options, format, fetchImpl = globalThis.fetch) {
   // The 18-second deadline covers both attempts, the backoff and body reads.
-  const deadline = AbortSignal.timeout(18_000);
+  const deadline = performance.now() + 18_000;
   const label = `${options.method || 'GET'} ${new URL(url).origin}`;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const signal = AbortSignal.any([deadline, AbortSignal.timeout(15_000)]);
+    const remaining = Math.max(0, Math.ceil(deadline - performance.now()));
+    const signal = AbortSignal.timeout(Math.min(15_000, remaining));
     let reason;
     try {
       const response = await fetchImpl(url, { ...options, signal });
